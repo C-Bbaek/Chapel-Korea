@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>채플 — 교회 찾기</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* ── RESET & BASE ── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0a0a0f;color:#f0f0f4;font-family:'Noto Sans KR',sans-serif;-webkit-font-smoothing:antialiased}
+button{border:none;background:none;cursor:pointer;font-family:inherit;color:inherit}
+input,select,textarea{font-family:inherit;color:inherit}
+
+/* ── DESIGN TOKENS ── */
+:root{
+  --bg:#0a0a0f;
+  --s1:#131318;
+  --s2:#1c1c24;
+  --s3:#24242f;
+  --border:rgba(255,255,255,0.07);
+  --border2:rgba(255,255,255,0.12);
+  --blue:#5b8ef5;
+  --blue2:#7ba3f7;
+  --green:#2ecc8a;
+  --gold:#f0a500;
+  --red:#f05656;
+  --purple:#8b6cf7;
+  --teal:#2dd4bf;
+  --t1:#f0f0f4;
+  --t2:#8a8a9a;
+  --t3:#4a4a5a;
+  --r:14px;
+  --r-sm:9px;
+}
+
+/* ── SCREEN SYSTEM ── */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;transition:transform .32s cubic-bezier(.4,0,.2,1),opacity .32s;overflow:hidden}
+.screen.out-right{transform:translateX(100%);opacity:0;pointer-events:none}
+.screen.out-left{transform:translateX(-25%);opacity:0;pointer-events:none}
+.safe-top{height:max(env(safe-area-inset-top,0px),16px);flex-shrink:0}
+.safe-bot{height:max(env(safe-area-inset-bottom,0px),8px);flex-shrink:0}
+
+/* ── SPLASH ── */
+#splash{background:var(--bg);align-items:center;justify-content:center;gap:0;z-index:100}
+.splash-bg{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 40%,rgba(91,142,245,.12) 0%,transparent 70%)}
+.splash-cross{position:relative;width:72px;height:72px;margin-bottom:20px}
+.splash-cross::before,.splash-cross::after{content:'';position:absolute;background:linear-gradient(135deg,var(--blue),var(--purple));border-radius:4px}
+.splash-cross::before{width:16px;height:72px;left:28px;top:0}
+.splash-cross::after{width:72px;height:16px;left:0;top:28px}
+.splash-glow{position:absolute;inset:-20px;background:radial-gradient(circle,rgba(91,142,245,.3),transparent 70%);animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.5;transform:scale(1)}50%{opacity:1;transform:scale(1.1)}}
+.splash-name{font-size:36px;font-weight:900;letter-spacing:-1px;position:relative;z-index:1}
+.splash-name em{font-style:normal;color:var(--blue)}
+.splash-tagline{font-size:13px;color:var(--t2);margin:6px 0 40px;font-weight:300;letter-spacing:.02em;position:relative;z-index:1}
+.splash-btn{position:relative;z-index:1;width:220px;padding:16px 0;border-radius:50px;background:linear-gradient(135deg,var(--blue),var(--purple));font-size:16px;font-weight:500;color:#fff;letter-spacing:.02em;transition:transform .15s,box-shadow .15s;box-shadow:0 8px 32px rgba(91,142,245,.35)}
+.splash-btn:active{transform:scale(.96);box-shadow:0 4px 16px rgba(91,142,245,.25)}
+.splash-btn2{position:relative;z-index:1;margin-top:12px;font-size:13px;color:var(--t2);padding:8px 20px}
+
+/* ── NAV ── */
+.navbar{display:flex;align-items:center;justify-content:space-between;padding:0 16px;height:52px;flex-shrink:0;position:relative;z-index:10}
+.nav-logo{font-size:18px;font-weight:900;letter-spacing:-.5px}
+.nav-logo em{font-style:normal;color:var(--blue)}
+.nav-back{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--blue);padding:6px 0}
+.nav-back svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.nav-action{width:36px;height:36px;border-radius:50%;background:var(--s2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:16px}
+
+/* ── TAB BAR ── */
+.tabbar{display:flex;height:58px;background:var(--s1);border-top:1px solid var(--border);flex-shrink:0;position:relative;z-index:10}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--t3);transition:color .15s}
+.tab.on{color:var(--blue)}
+.tab-icon{font-size:20px;line-height:1}
+.tab-label{font-size:10px;font-weight:500}
+
+/* ── SEARCH ── */
+.search-wrap{padding:0 14px 10px;flex-shrink:0}
+.search-box{display:flex;align-items:center;gap:8px;background:var(--s2);border:1px solid var(--border);border-radius:50px;padding:0 14px;height:42px}
+.search-box input{flex:1;background:none;border:none;outline:none;font-size:14px;color:var(--t1)}
+.search-box input::placeholder{color:var(--t3)}
+
+/* ── CHIPS ── */
+.chips{display:flex;gap:7px;padding:0 14px 12px;overflow-x:auto;flex-shrink:0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;padding:6px 13px;border-radius:50px;border:1px solid var(--border);background:var(--s2);color:var(--t2);font-size:12px;font-weight:500;transition:all .15s;white-space:nowrap}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+
+/* ── MAP ── */
+#map-screen{background:var(--bg)}
+.map-container{flex:1;position:relative;overflow:hidden;background:var(--s1)}
+.map-svg{width:100%;height:100%}
+
+/* Pins */
+.pin-group{cursor:pointer}
+.pin-body{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.pin-group:active .pin-body,.pin-group.active .pin-body{transform:scale(1.2) translateY(-4px)}
+.pin-pulse{animation:pinPulse 2s ease-out infinite;transform-origin:center}
+@keyframes pinPulse{0%{opacity:.6;transform:scale(1)}70%{opacity:0;transform:scale(2.2)}100%{opacity:0;transform:scale(2.2)}}
+
+/* Bottom card */
+.map-card{position:absolute;bottom:0;left:0;right:0;background:var(--s1);border-radius:20px 20px 0 0;border-top:1px solid var(--border);padding:0 16px 16px;transform:translateY(100%);transition:transform .3s cubic-bezier(.4,0,.2,1)}
+.map-card.show{transform:translateY(0)}
+.card-pill{width:36px;height:4px;background:var(--s3);border-radius:2px;margin:10px auto 14px}
+.mc-top{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.mc-icon{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.mc-name{font-size:16px;font-weight:700;margin-bottom:2px}
+.mc-denom{font-size:12px;color:var(--blue);font-weight:500}
+.mc-meta{font-size:12px;color:var(--t2);display:flex;gap:12px;margin-bottom:14px}
+.mc-btn{width:100%;padding:14px;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;font-size:15px;font-weight:500;transition:opacity .15s}
+.mc-btn:active{opacity:.8}
+
+/* ── LIST ── */
+#list-screen{background:var(--bg)}
+.list-body{flex:1;overflow-y:auto;padding:0 14px 16px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.list-body::-webkit-scrollbar{display:none}
+.sec-label{font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.08em;margin:12px 0 8px}
+.church-item{display:flex;gap:12px;align-items:flex-start;background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:13px;margin-bottom:8px;cursor:pointer;transition:border-color .15s,background .15s}
+.church-item:active{background:var(--s2);border-color:rgba(91,142,245,.3)}
+.ci-icon{width:46px;height:46px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.ci-body{flex:1;min-width:0}
+.ci-name{font-size:14px;font-weight:700;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-badges{display:flex;gap:5px;align-items:center;margin-bottom:4px;flex-wrap:wrap}
+.ci-badge{font-size:11px;font-weight:500;padding:2px 7px;border-radius:50px}
+.ci-meta{font-size:11px;color:var(--t2)}
+.ci-arrow{color:var(--t3);font-size:18px;align-self:center;margin-left:4px}
+
+/* ── DETAIL ── */
+#detail-screen{background:var(--bg)}
+.detail-hero{height:180px;position:relative;flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.detail-hero-bg{position:absolute;inset:0}
+.detail-hero-icon{font-size:60px;position:relative;z-index:1}
+.detail-hero-fade{position:absolute;inset:0;background:linear-gradient(to bottom,transparent 30%,var(--bg) 100%)}
+.detail-back{position:absolute;top:0;left:0;padding:16px}
+.detail-scroll{flex:1;overflow-y:auto;padding:0 16px 100px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.detail-scroll::-webkit-scrollbar{display:none}
+.detail-name{font-size:24px;font-weight:900;letter-spacing:-.5px;margin-bottom:6px}
+.detail-badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.ds-label{font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.08em;margin:0 0 8px}
+.info-block{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:12px;margin-bottom:10px}
+.info-row{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border)}
+.info-row:last-child{border-bottom:none}
+.info-icon{font-size:16px;width:24px;text-align:center;flex-shrink:0;margin-top:1px}
+.info-content{}
+.info-label{font-size:10px;color:var(--t3);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.info-val{font-size:13px;color:var(--t1);line-height:1.4}
+.svc-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+.svc-card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px}
+.svc-name{font-size:11px;color:var(--t2);margin-bottom:3px}
+.svc-time{font-size:14px;font-weight:700;color:var(--blue)}
+.svc-day{font-size:10px;color:var(--t3);margin-top:2px}
+.about-text{font-size:13px;color:var(--t2);line-height:1.75}
+.detail-actions{position:fixed;bottom:0;left:0;right:0;padding:12px 16px 24px;background:linear-gradient(to top,var(--bg) 60%,transparent);display:flex;gap:9px;pointer-events:none}
+.detail-actions button{pointer-events:auto}
+.act-sec{flex:1;padding:13px;border-radius:11px;background:var(--s2);border:1px solid var(--border);font-size:14px;font-weight:500;transition:opacity .15s}
+.act-sec:active{opacity:.7}
+.act-pri{flex:2;padding:13px;border-radius:11px;background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;font-size:14px;font-weight:500;transition:opacity .15s}
+.act-pri:active{opacity:.8}
+
+/* ── QUIZ ── */
+#quiz-screen{background:var(--bg)}
+.quiz-body{flex:1;overflow-y:auto;padding:0 16px 20px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.quiz-body::-webkit-scrollbar{display:none}
+.quiz-progress{margin:0 16px 16px;height:3px;background:var(--s3);border-radius:2px;overflow:hidden;flex-shrink:0}
+.quiz-progress-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--purple));border-radius:2px;transition:width .3s}
+.quiz-step{font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.quiz-q{font-size:20px;font-weight:700;line-height:1.35;margin-bottom:6px;letter-spacing:-.3px}
+.quiz-hint{font-size:13px;color:var(--t2);margin-bottom:20px;line-height:1.5}
+.quiz-options{display:flex;flex-direction:column;gap:9px;margin-bottom:24px}
+.q-opt{display:flex;align-items:center;gap:12px;background:var(--s1);border:1.5px solid var(--border);border-radius:var(--r);padding:14px;cursor:pointer;transition:all .15s;text-align:left;width:100%}
+.q-opt.selected{border-color:var(--blue);background:rgba(91,142,245,.08)}
+.q-opt:active{transform:scale(.98)}
+.q-opt-emoji{font-size:20px;flex-shrink:0}
+.q-opt-text{font-size:13px;font-weight:500;line-height:1.4;flex:1}
+.q-opt-check{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.q-opt.selected .q-opt-check{background:var(--blue);border-color:var(--blue)}
+.q-opt.selected .q-opt-check::after{content:'✓';font-size:11px;color:#fff;font-weight:700}
+.quiz-nav{display:flex;gap:9px;margin-top:4px}
+.quiz-prev{padding:13px 20px;border-radius:11px;background:var(--s2);border:1px solid var(--border);font-size:14px;font-weight:500;transition:opacity .15s}
+.quiz-prev:active{opacity:.7}
+.quiz-next{flex:1;padding:13px;border-radius:11px;background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;font-size:14px;font-weight:600;transition:opacity .15s}
+.quiz-next:active{opacity:.8}
+.quiz-next:disabled{opacity:.4;cursor:not-allowed}
+
+/* Quiz result */
+.result-card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.result-rank{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.result-num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.result-denom{font-size:15px;font-weight:700;flex:1}
+.result-pct{font-size:14px;font-weight:700;color:var(--blue)}
+.result-bar{height:5px;background:var(--s3);border-radius:3px;overflow:hidden;margin-bottom:8px}
+.result-bar-fill{height:100%;border-radius:3px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.result-desc{font-size:12px;color:var(--t2);line-height:1.6}
+
+/* ── REGISTER ── */
+#register-screen{background:var(--bg)}
+.reg-body{flex:1;overflow-y:auto;padding:0 16px 100px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.reg-body::-webkit-scrollbar{display:none}
+.reg-hero{margin-bottom:20px}
+.reg-free{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:50px;background:rgba(46,204,138,.12);color:var(--green);margin-bottom:8px}
+.reg-title{font-size:22px;font-weight:900;letter-spacing:-.5px;margin-bottom:5px}
+.reg-sub{font-size:13px;color:var(--t2);line-height:1.6}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px 13px;font-size:14px;outline:none;color:var(--t1);transition:border-color .15s;-webkit-appearance:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue)}
+.field select option{background:var(--s2)}
+.field textarea{resize:none;height:90px;line-height:1.6}
+.reg-submit{width:100%;padding:15px;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;font-size:16px;font-weight:700;margin-top:6px;transition:opacity .15s,transform .15s;letter-spacing:.02em}
+.reg-submit:active{opacity:.85;transform:scale(.98)}
+
+/* ── SUCCESS ── */
+#success-screen{background:var(--bg);align-items:center;justify-content:center;gap:14px;text-align:center;padding:40px}
+.success-icon{font-size:64px;animation:popIn .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popIn{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.success-title{font-size:24px;font-weight:900;letter-spacing:-.5px}
+.success-sub{font-size:14px;color:var(--t2);line-height:1.7;max-width:280px}
+.success-btn{margin-top:16px;padding:14px 36px;border-radius:50px;background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;font-size:15px;font-weight:600;transition:opacity .15s}
+.success-btn:active{opacity:.8}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--s3);border:1px solid var(--border2);border-radius:50px;padding:10px 20px;font-size:13px;color:var(--t1);white-space:nowrap;opacity:0;transition:all .28s;pointer-events:none;z-index:999;max-width:85vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── HELPERS ── */
+.badge-blue{background:rgba(91,142,245,.12);color:var(--blue2)}
+.badge-green{background:rgba(46,204,138,.12);color:var(--green)}
+.badge-gold{background:rgba(240,165,0,.12);color:var(--gold)}
+.badge-purple{background:rgba(139,108,247,.12);color:var(--purple)}
+.badge-teal{background:rgba(45,212,191,.12);color:var(--teal)}
+.badge-red{background:rgba(240,86,86,.12);color:var(--red)}
+
+/* icon colors for church list */
+.icon-blue{background:linear-gradient(135deg,var(--blue),var(--purple))}
+.icon-gold{background:linear-gradient(135deg,var(--gold),#e07800)}
+.icon-green{background:linear-gradient(135deg,var(--green),#1a9e6a)}
+.icon-purple{background:linear-gradient(135deg,var(--purple),#6040d0)}
+.icon-teal{background:linear-gradient(135deg,var(--teal),#1a9e8a)}
+.icon-red{background:linear-gradient(135deg,var(--red),#c03030)}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- SPLASH -->
+<!-- ════════════════════════════════════════════════════ -->
+<div class="screen" id="splash-screen">
+  <div class="splash-bg"></div>
+  <div class="splash-cross"><div class="splash-glow"></div></div>
+  <div class="splash-name"><em>채</em>플</div>
+  <div class="splash-tagline">내 주변 교회 찾기 · 내게 맞는 교단 추천</div>
+  <button class="splash-btn" onclick="goto('quiz-screen','splash-screen')">교단 추천받기 →</button>
+  <button class="splash-btn2" onclick="goto('map-screen','splash-screen')">지도에서 바로 찾기</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- MAP SCREEN -->
+<!-- ════════════════════════════════════════════════════ -->
+<div class="screen out-right" id="map-screen">
+  <div class="safe-top"></div>
+  <div class="navbar">
+    <div class="nav-logo"><em>채</em>플</div>
+    <div style="display:flex;gap:8px">
+      <div class="nav-action" onclick="goto('quiz-screen','map-screen')">🧩</div>
+      <div class="nav-action" onclick="goto('register-screen','map-screen')">＋</div>
+    </div>
+  </div>
+  <div class="search-wrap">
+    <div class="search-box">
+      <span style="color:var(--t3);font-size:15px">🔍</span>
+      <input type="text" placeholder="교회 이름 또는 지역 검색" id="mapSearch" oninput="filterMap()">
+    </div>
+  </div>
+  <div class="chips" id="mapChips">
+    <button class="chip on" onclick="setDenom(this,'all')">전체</button>
+    <button class="chip" onclick="setDenom(this,'장로교')">장로교</button>
+    <button class="chip" onclick="setDenom(this,'감리교')">감리교</button>
+    <button class="chip" onclick="setDenom(this,'침례교')">침례교</button>
+    <button class="chip" onclick="setDenom(this,'순복음')">순복음</button>
+    <button class="chip" onclick="setDenom(this,'가톨릭')">가톨릭</button>
+  </div>
+
+  <div class="map-container" id="mapContainer" onclick="closeCard()">
+    <svg class="map-svg" id="mapSvg" viewBox="0 0 360 420" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <!-- Background -->
+      <rect width="360" height="420" fill="#131318"/>
+      <!-- Grid -->
+      <g stroke="rgba(91,142,245,0.05)" stroke-width="1">
+        <line x1="0" y1="80" x2="360" y2="80"/><line x1="0" y1="160" x2="360" y2="160"/>
+        <line x1="0" y1="240" x2="360" y2="240"/><line x1="0" y1="320" x2="360" y2="320"/>
+        <line x1="72" y1="0" x2="72" y2="420"/><line x1="144" y1="0" x2="144" y2="420"/>
+        <line x1="216" y1="0" x2="216" y2="420"/><line x1="288" y1="0" x2="288" y2="420"/>
+      </g>
+      <!-- Roads -->
+      <g stroke="rgba(255,255,255,0.06)" stroke-width="3" stroke-linecap="round" fill="none">
+        <path d="M 0 200 Q 90 195 180 205 Q 270 215 360 200"/>
+        <path d="M 0 310 Q 120 305 200 315 Q 280 325 360 310"/>
+        <path d="M 110 0 Q 115 100 108 210 Q 100 310 112 420"/>
+        <path d="M 255 0 Q 250 100 258 200 Q 265 300 252 420"/>
+      </g>
+      <!-- Major roads -->
+      <g stroke="rgba(255,255,255,0.1)" stroke-width="1.5" fill="none" stroke-linecap="round">
+        <path d="M 30 150 Q 180 140 340 155"/>
+        <path d="M 50 360 Q 180 355 320 365"/>
+        <path d="M 60 0 Q 65 200 58 420"/>
+        <path d="M 300 0 Q 295 200 302 420"/>
+      </g>
+      <!-- District labels -->
+      <text x="45" y="55" font-size="10" fill="rgba(255,255,255,0.15)" font-family="Noto Sans KR" font-weight="700">강남구</text>
+      <text x="220" y="45" font-size="10" fill="rgba(255,255,255,0.15)" font-family="Noto Sans KR" font-weight="700">종로구</text>
+      <text x="20" y="260" font-size="10" fill="rgba(255,255,255,0.15)" font-family="Noto Sans KR" font-weight="700">서초구</text>
+      <text x="270" y="270" font-size="10" fill="rgba(255,255,255,0.15)" font-family="Noto Sans KR" font-weight="700">마포구</text>
+      <text x="130" y="380" font-size="10" fill="rgba(255,255,255,0.15)" font-family="Noto Sans KR" font-weight="700">영등포구</text>
+      <!-- My location -->
+      <circle cx="175" cy="210" r="10" fill="rgba(91,142,245,0.15)"/>
+      <circle cx="175" cy="210" r="6" fill="rgba(91,142,245,0.25)"/>
+      <circle cx="175" cy="210" r="4" fill="#5b8ef5"/>
+      <circle cx="175" cy="210" r="2" fill="white"/>
+      <!-- Church pins rendered by JS -->
+      <g id="pinsLayer"></g>
+    </svg>
+
+    <!-- Bottom card -->
+    <div class="map-card" id="mapCard">
+      <div class="card-pill"></div>
+      <div class="mc-top">
+        <div class="mc-icon" id="cardIcon">⛪</div>
+        <div>
+          <div class="mc-name" id="cardName">교회 이름</div>
+          <div class="mc-denom" id="cardDenom">교단</div>
+        </div>
+      </div>
+      <div class="mc-meta">
+        <span id="cardAddr">📍 주소</span>
+        <span id="cardTime">🕐 예배시간</span>
+      </div>
+      <button class="mc-btn" onclick="openDetail(currentPin)">교회 정보 자세히 보기 →</button>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <button class="tab on" id="tabMap" onclick="switchTab('map')">
+      <div class="tab-icon">🗺️</div><div class="tab-label">지도</div>
+    </button>
+    <button class="tab" id="tabList" onclick="switchTab('list')">
+      <div class="tab-icon">📋</div><div class="tab-label">목록</div>
+    </button>
+    <button class="tab" onclick="goto('register-screen','map-screen')">
+      <div class="tab-icon">➕</div><div class="tab-label">교회 등록</div>
+    </button>
+  </div>
+  <div class="safe-bot"></div>
+</div>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- LIST SCREEN (shares tab bar with map) -->
+<!-- ════════════════════════════════════════════════════ -->
+<div class="screen out-right" id="list-screen">
+  <div class="safe-top"></div>
+  <div class="navbar">
+    <div class="nav-logo"><em>채</em>플</div>
+    <div class="nav-action" onclick="goto('register-screen','list-screen')">＋</div>
+  </div>
+  <div class="search-wrap">
+    <div class="search-box">
+      <span style="color:var(--t3);font-size:15px">🔍</span>
+      <input type="text" placeholder="교회 이름 또는 지역 검색" id="listSearch" oninput="renderList()">
+    </div>
+  </div>
+  <div class="chips" id="listChips">
+    <button class="chip on" onclick="setDenomList(this,'all')">전체</button>
+    <button class="chip" onclick="setDenomList(this,'장로교')">장로교</button>
+    <button class="chip" onclick="setDenomList(this,'감리교')">감리교</button>
+    <button class="chip" onclick="setDenomList(this,'침례교')">침례교</button>
+    <button class="chip" onclick="setDenomList(this,'순복음')">순복음</button>
+    <button class="chip" onclick="setDenomList(this,'가톨릭')">가톨릭</button>
+  </div>
+  <div class="list-body">
+    <div class="sec-label" id="listCount">교회 목록</div>
+    <div id="churchList"></div>
+  </div>
+  <div class="tabbar">
+    <button class="tab" id="tabMap2" onclick="switchTab('map')">
+      <div class="tab-icon">🗺️</div><div class="tab-label">지도</div>
+    </button>
+    <button class="tab on" id="tabList2" onclick="switchTab('list')">
+      <div class="tab-icon">📋</div><div class="tab-label">목록</div>
+    </button>
+    <button class="tab" onclick="goto('register-screen','list-screen')">
+      <div class="tab-icon">➕</div><div class="tab-label">교회 등록</div>
+    </button>
+  </div>
+  <div class="safe-bot"></div>
+</div>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- DETAIL SCREEN -->
+<!-- ════════════════════════════════════════════════════ -->
+<div class="screen out-right" id="detail-screen">
+  <div class="detail-hero" id="detailHero">
+    <div class="detail-hero-bg" id="detailHeroBg"></div>
+    <div class="detail-hero-icon" id="detailHeroIcon">⛪</div>
+    <div class="detail-hero-fade"></div>
+    <div class="detail-back">
+      <button class="nav-back" onclick="goBack()">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        뒤로
+      </button>
+    </div>
+  </div>
+  <div class="detail-scroll">
+    <div class="detail-name" id="detailName"></div>
+    <div class="detail-badges" id="detailBadges"></div>
+    <div class="ds-label">📍 기본 정보</div>
+    <div class="info-block" id="detailInfo"></div>
+    <div class="ds-label" style="margin-top:14px">🕐 예배 시간</div>
+    <div class="svc-grid" id="detailSvcs"></div>
+    <div class="ds-label" style="margin-top:6px">💬 교회 소개</div>
+    <div class="info-block"><div class="about-text" id="detailAbout"></div></div>
+  </div>
+  <div class="detail-actions">
+    <button class="act-sec" id="callBtn">📞 전화</button>
+    <button class="act-pri" onclick="showToast('방문 신청이 완료되었습니다 ✓')">방문 신청하기</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- QUIZ SCREEN -->
+<!-- ════════════════════════════════════════════════════ -->
+<div class="screen out-right" id="quiz-screen">
+  <div class="safe-top"></div>
+  <div class="navbar">
+    <button class="nav-back" onclick="goBack()">
+      <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      뒤로
+    </button>
+    <div style="font-size:14px;font-weight:700;color:var(--t2)" id="quizStepLabel">1 / 8</div>
+    <div style="width:60px"></div>
+  </div>
+  <div class="quiz-progress"><div class="quiz-progress-fill" id="quizBar" style="width:12.5%"></div></div>
+  <div class="quiz-body">
+    <div class="quiz-step" id="quizStep">Q1 — 예배 스타일</div>
+    <div class="quiz-q" id="quizQ"></div>
+    <div class="quiz-hint" id="quizHint"></div>
+    <div class="quiz-options" id="quizOpts"></div>
+    <div class="quiz-nav">
+      <button class="quiz-prev" id="quizPrev" onclick="quizPrev()">← 이전</button>
+      <button class="quiz-next" id="quizNext" onclick="quizNext()" disabled>다음 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- QUIZ RESULT -->
+<div class="screen out-right" id="result-screen">
+  <div class="safe-top"></div>
+  <div class="navbar">
+    <button class="nav-back" onclick="goBack()">
+      <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      뒤로
+    </button>
+    <div class="nav-logo"><em>채</em>플</div>
+    <div style="width:60px"></div>
+  </div>
+  <div class="list-body">
+    <div style="text-align:center;padding:10px 0 20px">
+      <div style="font-size:32px;margin-bottom:8px">🎯</div>
+      <div style="font-size:20px;font-weight:900;letter-spacing:-.5px;margin-bottom:5px">추천 교단 결과</div>
+      <div style="font-size:13px;color:var(--t2)">답변을 분석해 내게 맞는 교단을 찾았어요</div>
+    </div>
+    <div id="resultCards"></div>
+    <button class="mc-btn" style="margin-top:8px;width:100%;padding:14px;border-radius:12px" onclick="goto('map-screen','result-screen')">추천 교회 지도에서 보기 →</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- REGISTER SCREEN -->
+<!-- ════════════════════════════════════════════════════ -->
+<div class="screen out-right" id="register-screen">
+  <div class="safe-top"></div>
+  <div class="navbar">
+    <button class="nav-back" onclick="goBack()">
+      <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      뒤로
+    </button>
+    <div style="font-size:15px;font-weight:700">교회 등록</div>
+    <div style="width:60px"></div>
+  </div>
+  <div class="reg-body">
+    <div class="reg-hero">
+      <div class="reg-free">✓ 완전 무료</div>
+      <div class="reg-title">우리 교회를<br>등록해 보세요</div>
+      <div class="reg-sub" style="margin-top:6px">채플에 등록하면 새 신자들이 쉽게 교회를 발견할 수 있어요.</div>
+    </div>
+    <div class="field"><label>교회 이름 *</label><input type="text" id="rName" placeholder="예: 서울중앙교회"></div>
+    <div class="field"><label>교단 *</label>
+      <select id="rDenom">
+        <option value="">교단 선택</option>
+        <option>장로교 (통합)</option><option>장로교 (합동)</option>
+        <option>감리교</option><option>침례교</option>
+        <option>순복음</option><option>가톨릭</option><option>기타</option>
+      </select>
+    </div>
+    <div class="field"><label>주소 *</label><input type="text" id="rAddr" placeholder="예: 서울시 강남구 테헤란로 123"></div>
+    <div class="field"><label>담임목사</label><input type="text" id="rPastor" placeholder="예: 홍길동 목사"></div>
+    <div class="field"><label>연락처</label><input type="tel" id="rPhone" placeholder="예: 02-1234-5678"></div>
+    <div class="field"><label>주일예배 시간</label><input type="text" id="rTime" placeholder="예: 오전 9시, 11시, 오후 1시"></div>
+    <div class="field"><label>교회 소개</label><textarea id="rAbout" placeholder="교회에 대해 간략히 소개해 주세요..."></textarea></div>
+    <button class="reg-submit" onclick="submitRegister()">무료로 등록하기 →</button>
+  </div>
+  <div class="safe-bot"></div>
+</div>
+
+<!-- SUCCESS -->
+<div class="screen out-right" id="success-screen">
+  <div class="success-icon">🎉</div>
+  <div class="success-title">등록 완료!</div>
+  <div class="success-sub">교회 등록 신청이 접수되었습니다.<br>검토 후 24시간 내 지도에 표시됩니다.</div>
+  <button class="success-btn" onclick="goto('map-screen','success-screen')">교회 찾기로 돌아가기</button>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════
+const CHURCHES = [
+  {id:0,name:"사랑의교회",denom:"장로교",dist:"서초구",addr:"서울시 서초구 반포대로 121",pastor:"오정현 목사",phone:"02-3479-1000",icon:"⛪",iconClass:"icon-blue",badgeClass:"badge-blue",
+   svcs:[{n:"주일 1부",t:"07:00",d:"일요일"},{n:"주일 2부",t:"09:00",d:"일요일"},{n:"주일 3부",t:"11:00",d:"일요일"},{n:"새벽기도",t:"05:00",d:"월-토"}],
+   about:"1978년 창립. 말씀과 기도, 전도를 중심으로 성도들의 영적 성장을 돕는 교회입니다. 소그룹 구역 모임을 통해 따뜻한 공동체를 형성하고 있습니다.",
+   mx:68,my:260,cardTime:"주일 7:00, 9:00, 11:00"},
+  {id:1,name:"온누리교회",denom:"장로교",dist:"용산구",addr:"서울시 용산구 한남대로 21길 39",pastor:"이재훈 목사",phone:"02-794-0691",icon:"🏛️",iconClass:"icon-gold",badgeClass:"badge-gold",
+   svcs:[{n:"주일 1부",t:"09:00",d:"일요일"},{n:"주일 2부",t:"11:00",d:"일요일"},{n:"주일 3부",t:"13:00",d:"일요일"},{n:"수요예배",t:"19:30",d:"수요일"}],
+   about:"'이 땅에 하나님의 나라를' 비전 아래 복음과 선교를 중심으로 세워진 교회입니다. 활발한 선교 활동과 지역사회 섬김으로 알려져 있습니다.",
+   mx:210,my:100,cardTime:"주일 9:00, 11:00, 13:00"},
+  {id:2,name:"홍대순복음교회",denom:"순복음",dist:"마포구",addr:"서울시 마포구 와우산로 12",pastor:"김성광 목사",phone:"02-336-7788",icon:"🔥",iconClass:"icon-green",badgeClass:"badge-green",
+   svcs:[{n:"주일예배",t:"11:00",d:"일요일"},{n:"청년예배",t:"15:00",d:"일요일"},{n:"금요기도",t:"19:00",d:"금요일"},{n:"새벽기도",t:"05:30",d:"월-토"}],
+   about:"젊은 세대를 중심으로 활발한 예배와 셀 모임을 통해 성장하는 교회입니다. 홍대 인근 대학생과 청년들이 많이 모이며 활기찬 공동체 문화를 자랑합니다.",
+   mx:288,my:265,cardTime:"주일 11:00, 청년 15:00"},
+  {id:3,name:"강남중앙침례교회",denom:"침례교",dist:"강남구",addr:"서울시 강남구 논현로 508",pastor:"박종환 목사",phone:"02-545-3399",icon:"✝️",iconClass:"icon-purple",badgeClass:"badge-purple",
+   svcs:[{n:"주일 1부",t:"09:30",d:"일요일"},{n:"주일 2부",t:"11:30",d:"일요일"},{n:"수요예배",t:"19:00",d:"수요일"},{n:"소그룹",t:"목요 저녁",d:"목요일"}],
+   about:"강남 지역에 위치한 침례교회로, 체계적인 소그룹 시스템과 양육 프로그램을 통해 성도들의 신앙 성장을 지원합니다.",
+   mx:130,my:335,cardTime:"주일 9:30, 11:30"},
+  {id:4,name:"여의도순복음교회",denom:"순복음",dist:"영등포구",addr:"서울시 영등포구 여의도동 11-1",pastor:"이영훈 목사",phone:"02-782-7700",icon:"🌟",iconClass:"icon-gold",badgeClass:"badge-gold",
+   svcs:[{n:"주일 1부",t:"07:00",d:"일요일"},{n:"주일 2부",t:"09:00",d:"일요일"},{n:"주일 3부",t:"11:00",d:"일요일"},{n:"주일 4부",t:"14:00",d:"일요일"}],
+   about:"세계 최대 교회 중 하나. 약 480,000명의 성도가 등록되어 있습니다. 강력한 기도와 신유의 역사로 잘 알려진 오순절 교회입니다.",
+   mx:195,my:388,cardTime:"주일 7:00, 9:00, 11:00, 14:00"},
+  {id:5,name:"서초 천주교 성당",denom:"가톨릭",dist:"서초구",addr:"서울시 서초구 효령로 10",pastor:"김의환 신부",phone:"02-593-2114",icon:"🕊️",iconClass:"icon-teal",badgeClass:"badge-teal",
+   svcs:[{n:"주일미사 1부",t:"08:00",d:"일요일"},{n:"주일미사 2부",t:"10:00",d:"일요일"},{n:"평일미사",t:"06:30",d:"월-토"},{n:"저녁미사",t:"19:00",d:"화·목"}],
+   about:"서초구에 위치한 천주교 성당. 지역 주민과 함께하는 다양한 봉사 활동과 소공동체 모임을 운영하고 있습니다.",
+   mx:58,my:330,cardTime:"주일 8:00, 10:00"},
+  {id:6,name:"광림교회",denom:"감리교",dist:"강남구",addr:"서울시 강남구 언주로 524",pastor:"김정석 목사",phone:"02-3218-5000",icon:"🕍",iconClass:"icon-blue",badgeClass:"badge-blue",
+   svcs:[{n:"주일 1부",t:"09:00",d:"일요일"},{n:"주일 2부",t:"11:00",d:"일요일"},{n:"저녁예배",t:"18:00",d:"일요일"},{n:"수요예배",t:"19:30",d:"수요일"}],
+   about:"한국 감리교의 대표적인 교회로, 다양한 사역과 지역사회 봉사를 통해 하나님의 사랑을 실천하고 있습니다.",
+   mx:155,my:175,cardTime:"주일 9:00, 11:00, 18:00"},
+];
+
+const DENOM_INFO = {
+  "장로교":{color:"#5b8ef5",desc:"성경 중심의 장로 정치 체제. 체계적인 신학 교육과 질서 있는 예배를 중시합니다.",bar:0},
+  "감리교":{color:"#2ecc8a",desc:"존 웨슬리의 신학적 전통. 은혜와 성화를 강조하며 사회적 책임을 중시합니다.",bar:0},
+  "침례교":{color:"#8b6cf7",desc:"신자 침례를 강조하며 지역 교회의 자율성을 중시합니다. 성경 권위를 최고로 여깁니다.",bar:0},
+  "순복음":{color:"#f0a500",desc:"성령의 역사와 치유, 방언 등 오순절적 체험을 강조하는 역동적인 교회입니다.",bar:0},
+  "가톨릭":{color:"#2dd4bf",desc:"2,000년 역사의 전통 있는 교회. 성례전과 전통 전례를 중심으로 신앙생활을 합니다.",bar:0},
+};
+
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+let history = [];
+let currentDenom = 'all';
+let currentDenomList = 'all';
+let currentPin = null;
+
+function goto(to, from) {
+  const toEl = document.getElementById(to);
+  const fromEl = from ? document.getElementById(from) : null;
+  if (fromEl) {
+    history.push(from);
+    fromEl.classList.add('out-left');
+    setTimeout(()=>fromEl.classList.add('out-right'),0);
+    setTimeout(()=>fromEl.classList.remove('out-left'),320);
+  }
+  toEl.classList.remove('out-right','out-left');
+}
+
+function goBack() {
+  if (!history.length) return;
+  const prev = history.pop();
+  const current = [...document.querySelectorAll('.screen:not(.out-right):not(.out-left)')][0];
+  if (current) {
+    current.classList.add('out-right');
+  }
+  const prevEl = document.getElementById(prev);
+  prevEl.classList.remove('out-right','out-left');
+}
+
+// ═══════════════════════════════════════════════
+// MAP
+// ═══════════════════════════════════════════════
+function renderPins() {
+  const q = (document.getElementById('mapSearch')?.value||'').toLowerCase();
+  const layer = document.getElementById('pinsLayer');
+  layer.innerHTML = '';
+  CHURCHES.forEach(c=>{
+    const matchD = currentDenom==='all'||c.denom.includes(currentDenom);
+    const matchQ = !q||c.name.includes(q)||c.dist.includes(q)||c.denom.includes(q);
+    if(!matchD||!matchQ){return}
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('class','pin-group');
+    g.setAttribute('id','pin-'+c.id);
+    g.setAttribute('onclick',`showCard(${c.id})`);
+    // pulse
+    const pulse = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    pulse.setAttribute('cx',c.mx); pulse.setAttribute('cy',c.my-14);
+    pulse.setAttribute('r','12'); pulse.setAttribute('fill','rgba(91,142,245,0.3)');
+    pulse.setAttribute('class','pin-pulse');
+    // drop shape
+    const drop = document.createElementNS('http://www.w3.org/2000/svg','g');
+    drop.setAttribute('class','pin-body');
+    drop.setAttribute('transform',`translate(${c.mx},${c.my})`);
+    // shadow
+    const sh = document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+    sh.setAttribute('cx','0'); sh.setAttribute('cy','2');
+    sh.setAttribute('rx','10'); sh.setAttribute('ry','4');
+    sh.setAttribute('fill','rgba(0,0,0,0.3)');
+    // pin circle
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx','0'); circle.setAttribute('cy','-18');
+    circle.setAttribute('r','14'); circle.setAttribute('fill','url(#pg'+c.id+')');
+    circle.setAttribute('filter','url(#glow)');
+    // pin point
+    const poly = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+    poly.setAttribute('points','-5,-6 5,-6 0,4');
+    poly.setAttribute('fill','url(#pg'+c.id+')');
+    // emoji
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x','0'); txt.setAttribute('y','-13');
+    txt.setAttribute('text-anchor','middle'); txt.setAttribute('dominant-baseline','middle');
+    txt.setAttribute('font-size','12');
+    txt.textContent = c.icon;
+    drop.appendChild(sh); drop.appendChild(circle); drop.appendChild(poly); drop.appendChild(txt);
+    // gradient def
+    const defs = document.getElementById('mapSvg').querySelector('defs')||document.getElementById('mapSvg').insertBefore(document.createElementNS('http://www.w3.org/2000/svg','defs'),document.getElementById('mapSvg').firstChild);
+    const grad = document.createElementNS('http://www.w3.org/2000/svg','linearGradient');
+    grad.setAttribute('id','pg'+c.id); grad.setAttribute('x1','0'); grad.setAttribute('y1','0'); grad.setAttribute('x2','1'); grad.setAttribute('y2','1');
+    const s1=document.createElementNS('http://www.w3.org/2000/svg','stop'); s1.setAttribute('offset','0%'); s1.setAttribute('stop-color','#5b8ef5');
+    const s2=document.createElementNS('http://www.w3.org/2000/svg','stop'); s2.setAttribute('offset','100%'); s2.setAttribute('stop-color','#8b6cf7');
+    grad.appendChild(s1); grad.appendChild(s2);
+    defs.appendChild(grad);
+    g.appendChild(pulse); g.appendChild(drop);
+    layer.appendChild(g);
+  });
+}
+
+function showCard(id) {
+  event.stopPropagation();
+  currentPin = id;
+  const c = CHURCHES[id];
+  document.getElementById('cardIcon').textContent = c.icon;
+  document.getElementById('cardName').textContent = c.name;
+  document.getElementById('cardDenom').textContent = c.denom+' · '+c.dist;
+  document.getElementById('cardAddr').textContent = '📍 '+c.addr.split(' ').slice(0,3).join(' ');
+  document.getElementById('cardTime').textContent = '🕐 '+c.cardTime;
+  document.getElementById('mapCard').classList.add('show');
+  document.querySelectorAll('.pin-group').forEach(p=>p.classList.remove('active'));
+  const pg = document.getElementById('pin-'+id);
+  if(pg) pg.classList.add('active');
+}
+
+function closeCard() {
+  document.getElementById('mapCard').classList.remove('show');
+  document.querySelectorAll('.pin-group').forEach(p=>p.classList.remove('active'));
+  currentPin = null;
+}
+
+function setDenom(btn, d) {
+  currentDenom = d;
+  document.querySelectorAll('#mapChips .chip').forEach(c=>c.classList.remove('on'));
+  btn.classList.add('on');
+  closeCard();
+  renderPins();
+}
+
+function filterMap() { closeCard(); renderPins(); }
+
+// ═══════════════════════════════════════════════
+// LIST
+// ═══════════════════════════════════════════════
+function renderList() {
+  const q = (document.getElementById('listSearch')?.value||'').toLowerCase();
+  const filtered = CHURCHES.filter(c=>{
+    const matchD = currentDenomList==='all'||c.denom.includes(currentDenomList);
+    const matchQ = !q||c.name.includes(q)||c.dist.includes(q)||c.denom.includes(q);
+    return matchD&&matchQ;
+  });
+  document.getElementById('listCount').textContent = `내 주변 교회 ${filtered.length}개`;
+  document.getElementById('churchList').innerHTML = filtered.map(c=>`
+    <div class="church-item" onclick="openDetail(${c.id})">
+      <div class="ci-icon ${c.iconClass}">${c.icon}</div>
+      <div class="ci-body">
+        <div class="ci-name">${c.name}</div>
+        <div class="ci-badges">
+          <span class="ci-badge ${c.badgeClass}">${c.denom}</span>
+          <span class="ci-badge" style="background:var(--s3);color:var(--t2)">${c.dist}</span>
+        </div>
+        <div class="ci-meta">📍 ${c.addr.split(' ').slice(0,3).join(' ')}</div>
+      </div>
+      <div class="ci-arrow">›</div>
+    </div>
+  `).join('');
+}
+
+function setDenomList(btn, d) {
+  currentDenomList = d;
+  document.querySelectorAll('#listChips .chip').forEach(c=>c.classList.remove('on'));
+  btn.classList.add('on');
+  renderList();
+}
+
+// ═══════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════
+function switchTab(t) {
+  if(t==='map'){
+    document.getElementById('map-screen').classList.remove('out-right','out-left');
+    document.getElementById('list-screen').classList.add('out-right');
+    history = [];
+  } else {
+    document.getElementById('list-screen').classList.remove('out-right','out-left');
+    document.getElementById('map-screen').classList.add('out-right');
+    renderList();
+    history = [];
+  }
+}
+
+// ═══════════════════════════════════════════════
+// DETAIL
+// ═══════════════════════════════════════════════
+let prevScreen = 'map-screen';
+function openDetail(id) {
+  const active = document.querySelector('.screen:not(.out-right):not(.out-left)');
+  prevScreen = active ? active.id : 'map-screen';
+  const c = CHURCHES[id];
+  currentPin = id;
+  // hero
+  document.getElementById('detailHeroIcon').textContent = c.icon;
+  document.getElementById('detailHeroBg').style.background =
+    'radial-gradient(ellipse at center,rgba(91,142,245,.18),var(--s1) 70%)';
+  document.getElementById('detailName').textContent = c.name;
+  document.getElementById('detailBadges').innerHTML =
+    `<span class="ci-badge ${c.badgeClass}" style="font-size:12px;padding:4px 10px">${c.denom}</span>
+     <span class="ci-badge" style="background:var(--s3);color:var(--t2);font-size:12px;padding:4px 10px">${c.dist}</span>
+     <span class="ci-badge badge-green" style="font-size:12px;padding:4px 10px">✓ 인증 교회</span>`;
+  document.getElementById('detailInfo').innerHTML =
+    `<div class="info-row"><div class="info-icon">📍</div><div><div class="info-label">주소</div><div class="info-val">${c.addr}</div></div></div>
+     <div class="info-row"><div class="info-icon">👨‍⚕️</div><div><div class="info-label">담임목사</div><div class="info-val">${c.pastor}</div></div></div>
+     <div class="info-row"><div class="info-icon">📞</div><div><div class="info-label">연락처</div><div class="info-val">${c.phone}</div></div></div>`;
+  document.getElementById('detailSvcs').innerHTML = c.svcs.map(s=>
+    `<div class="svc-card"><div class="svc-name">${s.n}</div><div class="svc-time">${s.t}</div><div class="svc-day">${s.d}</div></div>`
+  ).join('');
+  document.getElementById('detailAbout').textContent = c.about;
+  document.getElementById('callBtn').onclick = ()=>showToast('📞 '+c.phone+' 연결 중...');
+  goto('detail-screen', prevScreen);
+}
+
+// ═══════════════════════════════════════════════
+// QUIZ
+// ═══════════════════════════════════════════════
+const QUESTIONS = [
+  {cat:"예배 스타일",q:"예배할 때 어떤 분위기를 선호하시나요?",hint:"없어도 괜찮아요 — 직관적으로 선택해보세요",
+   opts:[{e:"🎵",t:"현대적인 밴드 음악이 있는 활기찬 예배",scores:{순복음:3,감리교:1}},
+         {e:"🎹",t:"전통 찬송가와 오르간이 있는 경건한 예배",scores:{장로교:2,가톨릭:3,감리교:1}},
+         {e:"🤫",t:"조용하고 묵상 중심의 예배",scores:{가톨릭:2,장로교:1}},
+         {e:"⚖️",t:"스타일보다 말씀이 중요해요",scores:{침례교:2,장로교:2}}]},
+  {cat:"공동체 규모",q:"어떤 크기의 교회가 편안하게 느껴지나요?",hint:"정답은 없어요. 나에게 맞는 환경을 생각해 보세요",
+   opts:[{e:"👨‍👩‍👧",t:"소규모 — 모두가 이름을 아는 가족 같은 교회",scores:{침례교:2,감리교:1}},
+         {e:"🏛️",t:"중간 규모 — 프로그램도 있고 친밀감도 있는",scores:{장로교:2,감리교:2}},
+         {e:"🌆",t:"대형 교회 — 다양한 사역과 프로그램",scores:{순복음:2,장로교:1}},
+         {e:"🙏",t:"규모보다 신앙 깊이가 중요해요",scores:{가톨릭:2,장로교:1}}]},
+  {cat:"설교 스타일",q:"어떤 설교가 마음에 와닿나요?",hint:"",
+   opts:[{e:"📖",t:"성경 구절을 차례로 깊이 파고드는 강해 설교",scores:{장로교:3,침례교:2}},
+         {e:"💡",t:"일상 주제를 성경으로 연결하는 실용적 설교",scores:{감리교:2,순복음:1}},
+         {e:"🔥",t:"열정적이고 치유·회복을 강조하는 설교",scores:{순복음:3}},
+         {e:"📜",t:"역사적 신학과 교리를 함께 가르치는 설교",scores:{가톨릭:3,장로교:2}}]},
+  {cat:"신앙 배경",q:"현재 나의 신앙 상황은?",hint:"어디서 시작하든 괜찮아요",
+   opts:[{e:"🌱",t:"처음으로 교회에 가보려고 해요",scores:{감리교:2,순복음:1}},
+         {e:"🔄",t:"오랫동안 나가지 않다가 다시 시작하려 해요",scores:{침례교:2,감리교:1}},
+         {e:"✝️",t:"꾸준히 신앙생활을 해왔어요",scores:{장로교:2,가톨릭:2}},
+         {e:"🏠",t:"이사해서 새 교회를 찾고 있어요",scores:{장로교:1,순복음:1,감리교:1}}]},
+  {cat:"원하는 프로그램",q:"교회에서 특별히 원하는 것이 있나요?",hint:"",
+   opts:[{e:"👶",t:"어린이·청소년 프로그램",scores:{장로교:1,침례교:2}},
+         {e:"🧑",t:"청년부·대학부 활발한 모임",scores:{순복음:2,감리교:1}},
+         {e:"🙏",t:"새벽기도·기도 모임",scores:{순복음:3,장로교:1}},
+         {e:"🌍",t:"선교·지역사회 봉사 활동",scores:{감리교:3,가톨릭:2}}]},
+  {cat:"신학적 깊이",q:"신학과 교리 공부에 대해 어떻게 생각하나요?",hint:"",
+   opts:[{e:"📚",t:"교리와 신학을 깊이 배우고 싶어요",scores:{장로교:3,가톨릭:2}},
+         {e:"❤️",t:"삶에 적용되는 실용적인 가르침이 좋아요",scores:{감리교:2,침례교:1}},
+         {e:"⚡",t:"성령의 체험과 역사를 중요하게 여겨요",scores:{순복음:3}},
+         {e:"🕊️",t:"전통과 현대의 균형이 필요해요",scores:{가톨릭:2,감리교:2}}]},
+  {cat:"예배 전통",q:"예배의 형식에 대해 어떻게 생각하나요?",hint:"",
+   opts:[{e:"📿",t:"전례와 의식이 있는 격식 있는 예배",scores:{가톨릭:3,장로교:1}},
+         {e:"🎤",t:"자유롭고 역동적인 현대적 예배",scores:{순복음:2,감리교:1}},
+         {e:"📝",t:"말씀 중심의 간결하고 단순한 예배",scores:{침례교:3,장로교:2}},
+         {e:"🌈",t:"다양한 스타일을 경험해보고 싶어요",scores:{감리교:2}}]},
+  {cat:"이동 거리",q:"교회까지 얼마나 이동할 수 있나요?",hint:"",
+   opts:[{e:"🚶",t:"도보 15분 이내",scores:{장로교:1,가톨릭:1}},
+         {e:"🚌",t:"대중교통 30분 이내",scores:{순복음:1,감리교:1}},
+         {e:"🚗",t:"1시간 이내 어디든",scores:{순복음:1,침례교:1}},
+         {e:"💫",t:"거리 상관없이 맞는 교회를 찾고 싶어요",scores:{장로교:1,가톨릭:1}}]},
+];
+
+let quizAnswers = new Array(8).fill(null);
+let quizStep = 0;
+
+function renderQuiz() {
+  const q = QUESTIONS[quizStep];
+  document.getElementById('quizStepLabel').textContent = `${quizStep+1} / 8`;
+  document.getElementById('quizStep').textContent = `Q${quizStep+1} — ${q.cat}`;
+  document.getElementById('quizBar').style.width = `${(quizStep+1)/8*100}%`;
+  document.getElementById('quizQ').textContent = q.q;
+  document.getElementById('quizHint').textContent = q.hint;
+  document.getElementById('quizPrev').style.display = quizStep===0?'none':'block';
+  const sel = quizAnswers[quizStep];
+  document.getElementById('quizOpts').innerHTML = q.opts.map((o,i)=>`
+    <button class="q-opt${sel===i?' selected':''}" onclick="selectOpt(${i})">
+      <span class="q-opt-emoji">${o.e}</span>
+      <span class="q-opt-text">${o.t}</span>
+      <span class="q-opt-check"></span>
+    </button>
+  `).join('');
+  document.getElementById('quizNext').disabled = sel===null;
+  document.getElementById('quizNext').textContent = quizStep===7?'결과 보기 →':'다음 →';
+}
+
+function selectOpt(i) {
+  quizAnswers[quizStep] = i;
+  document.querySelectorAll('.q-opt').forEach((el,idx)=>{
+    el.classList.toggle('selected',idx===i);
+  });
+  document.getElementById('quizNext').disabled = false;
+}
+
+function quizNext() {
+  if(quizAnswers[quizStep]===null)return;
+  if(quizStep===7){showResult();return;}
+  quizStep++;
+  renderQuiz();
+}
+
+function quizPrev() {
+  if(quizStep===0)return;
+  quizStep--;
+  renderQuiz();
+}
+
+function showResult() {
+  const scores = {장로교:0,감리교:0,침례교:0,순복음:0,가톨릭:0};
+  QUESTIONS.forEach((q,qi)=>{
+    const ans = quizAnswers[qi];
+    if(ans===null)return;
+    const s = q.opts[ans].scores||{};
+    Object.entries(s).forEach(([k,v])=>{if(scores[k]!==undefined)scores[k]+=v;});
+  });
+  const sorted = Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+  const max = sorted[0][1]||1;
+  document.getElementById('resultCards').innerHTML = sorted.map(([denom,score],i)=>{
+    const info = DENOM_INFO[denom]||{color:'#5b8ef5',desc:''};
+    const pct = Math.round(score/max*100);
+    const ranks = ['🥇','🥈','🥉','4️⃣','5️⃣'];
+    return `
+    <div class="result-card">
+      <div class="result-rank">
+        <div class="result-num" style="background:rgba(91,142,245,.1);color:${info.color}">${ranks[i]}</div>
+        <div class="result-denom">${denom}</div>
+        <div class="result-pct">${pct}%</div>
+      </div>
+      <div class="result-bar"><div class="result-bar-fill" style="width:${pct}%;background:${info.color}"></div></div>
+      <div class="result-desc">${info.desc}</div>
+    </div>`;
+  }).join('');
+  goto('result-screen','quiz-screen');
+}
+
+// ═══════════════════════════════════════════════
+// REGISTER
+// ═══════════════════════════════════════════════
+function submitRegister() {
+  const name = document.getElementById('rName').value.trim();
+  const denom = document.getElementById('rDenom').value;
+  const addr = document.getElementById('rAddr').value.trim();
+  if(!name||!denom||!addr){showToast('필수 항목 (*)을 모두 입력해 주세요');return;}
+  goto('success-screen','register-screen');
+}
+
+// ═══════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════
+let toastT;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+window.onload = ()=>{
+  renderPins();
+  renderList();
+  renderQuiz();
+};
+</script>
+</body>
+</html>
